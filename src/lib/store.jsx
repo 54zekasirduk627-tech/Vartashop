@@ -60,8 +60,10 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (!db.needsSeed || !products.length) return;
     const seeded = seedFrom(products.filter((p) => p.fromCatalog));
-    adapter.saveSeed({ ...seeded, settings: db.settings });
-    prev.current = { ...db, ...seeded, needsSeed: false };
+    const nextNo = Math.max(0, ...seeded.orders.map((o) => o.number)) + 1;
+    const settings = { ...db.settings, nextOrderNo: Math.max(db.settings.nextOrderNo || 0, nextNo) };
+    adapter.saveSeed({ ...seeded, settings });
+    prev.current = { ...db, ...seeded, settings, needsSeed: false };
     setDb(prev.current);
   }, [db.needsSeed, products.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -194,14 +196,18 @@ export function StoreProvider({ children }) {
   const customerStats = useMemo(() => {
     const map = {};
     db.orders.forEach((o) => {
-      const s = (map[o.phone] ||= { count: 0, ltv: 0, last: 0 });
+      const s = (map[o.phone] ||= { count: 0, ltv: 0, last: 0, refused: 0, cancelled: 0 });
+      s.last = Math.max(s.last, o.createdAt);
+      if (o.status === 'refused') { s.refused += 1; return; }
+      if (o.status === 'cancelled') { s.cancelled += 1; return; }
       s.count += 1;
       s.ltv += o.total;
-      s.last = Math.max(s.last, o.createdAt);
     });
-    Object.values(map).forEach((s) => (s.tag = customerTag(s.count, s.ltv)));
+    const black = new Set(db.customers.filter((c) => c.blacklisted).map((c) => c.phone));
+    black.forEach((ph) => (map[ph] ||= { count: 0, ltv: 0, last: 0, refused: 0, cancelled: 0 }));
+    Object.entries(map).forEach(([ph, s]) => (s.tag = black.has(ph) || s.refused ? 'Ризик' : customerTag(s.count, s.ltv)));
     return map;
-  }, [db.orders]);
+  }, [db.orders, db.customers]);
 
   const ratings = useMemo(() => {
     const m = {};

@@ -10,7 +10,7 @@ import { seedCustomers, seedOrders, seedReviews, seedWaitlist, defaultSettings }
 export const TABLES = ['productEdits', 'customers', 'orders', 'waitlist', 'reviews'];
 export const emptyEdits = () => ({ edits: {}, deleted: [] });
 const PREFIX = 'opora_db_';
-const VERSION = '5';
+const VERSION = '6';
 
 const ls = {
   get(key, fallback) {

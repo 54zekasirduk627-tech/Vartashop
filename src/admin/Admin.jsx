@@ -7,7 +7,7 @@ import { OrdersTab } from './OrdersTab.jsx';
 import { CustomersTab } from './CustomersTab.jsx';
 import { AnalyticsTab } from './AnalyticsTab.jsx';
 import { device } from '../lib/db.js';
-import { fileToDataUrl, DEFAULT_MARKUP, priceByRule, money } from '../lib/utils.js';
+import { fileToDataUrl, DEFAULT_MARKUP, priceByRule, money, DEFAULT_CHECKS } from '../lib/utils.js';
 import { DEFAULT_LOGO } from '../components/Header.jsx';
 
 const TABS = [
@@ -80,6 +80,8 @@ function SettingsModal({ open, onClose }) {
   const mk = { ...DEFAULT_MARKUP, ...(settings.markup || {}) };
   const setMk = (k) => (e) => updateSettings({ markup: { ...mk, [k]: Math.max(0, +e.target.value || 0) } });
   const { catalog } = useStore();
+  const ck = { ...DEFAULT_CHECKS, ...(settings.checks || {}) };
+  const setCk = (k, v) => updateSettings({ checks: { ...ck, [k]: v } });
   const brandCount = catalog?.products.filter((p) => p.brand).length || 0;
   const supplierCount = products.filter((p) => p.fromCatalog).length;
   const manualCount = products.filter((p) => p.fromCatalog && p.manualPrice).length;
@@ -137,6 +139,26 @@ function SettingsModal({ open, onClose }) {
               toast(`Ціни ${manualCount} товарів знову за правилом`);
             }
           }}>{manualCount ? `Скинути ручні ціни · ${manualCount}` : `Усі ${supplierCount} товарів BuyMe — за правилом`}</Btn>
+        </section>
+        <section className="space-y-3">
+          <h3 className="font-bold">Перевірка замовлень</h3>
+          <p className="text-xs text-ink-soft">Кожне нове замовлення спершу має статус «Нове — перевірити». Підтвердіть його дзвінком або повідомленням, і лише потім передавайте постачальнику. Біля замовлення видно оцінку ризику.</p>
+          <label className="flex items-start gap-3 rounded-2xl bg-paper p-3">
+            <input id="ck-block" type="checkbox" checked={ck.blockCodForRisky} onChange={(e) => setCk('blockCodForRisky', e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-700" />
+            <span className="text-sm"><b>Лише онлайн-оплата для ризикових номерів</b>
+              <span className="block text-xs text-ink-soft">Хто вже не забирав посилку або в чорному списку — наложка на сайті не показується.</span></span>
+          </label>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Велике замовлення від, грн"><input id="ck-big" type="number" value={ck.bigOrderFrom} onChange={(e) => setCk('bigOrderFrom', Math.max(0, +e.target.value || 0))} className={inputCls} /></Field>
+            <Field label="Його передоплата, %"><input id="ck-pct" type="number" value={ck.bigOrderPrepayPct} onChange={(e) => setCk('bigOrderPrepayPct', Math.min(100, Math.max(0, +e.target.value || 0)))} className={inputCls} /></Field>
+            <Field label="Спроб дзвінка"><input id="ck-calls" type="number" value={ck.maxCallAttempts} onChange={(e) => setCk('maxCallAttempts', Math.max(1, +e.target.value || 1))} className={inputCls} /></Field>
+          </div>
+          <Field label="Повідомлення для підтвердження" hint="Змінні: {name} {number} {total} {items} {delivery} {shop}">
+            <textarea id="ck-confirm" rows={3} value={ck.confirmTemplate} onChange={(e) => setCk('confirmTemplate', e.target.value)} className={inputCls + ' text-sm'} />
+          </Field>
+          <Field label="Нагадування забрати посилку" hint="Додатково: {ttn}">
+            <textarea id="ck-pickup" rows={3} value={ck.pickupTemplate} onChange={(e) => setCk('pickupTemplate', e.target.value)} className={inputCls + ' text-sm'} />
+          </Field>
         </section>
         <section className="space-y-2">
           <h3 className="font-bold">Каталог</h3>

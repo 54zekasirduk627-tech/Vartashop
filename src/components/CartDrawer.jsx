@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { ProductImage, Btn, IconBtn, Field, inputCls } from './ui.jsx';
-import { calcCart, money, normPhone, isPhone, prettyPhone, effPrice, DELIVERY, fmtDate } from '../lib/utils.js';
+import { calcCart, money, normPhone, isPhone, prettyPhone, effPrice, DELIVERY, fmtDate, clientHistory, isRiskyClient, codPrepayFor, DEFAULT_CHECKS } from '../lib/utils.js';
 import { device } from '../lib/db.js';
 
 export function CartDrawer({ go }) {
@@ -205,7 +205,7 @@ function CartStep({ onNext }) {
 const emptyForm = { phone: '+380', firstName: '', lastName: '', city: '', delivery: 'np', branch: '', payment: 'online', comment: '' };
 
 function CheckoutStep({ step, setStep, onDone }) {
-  const { cart, products, settings, promo, customers, createOrder, clearCart, setPromo, me, setMe, toast } = useStore();
+  const { cart, products, settings, promo, customers, orders, createOrder, clearCart, setPromo, me, setMe, toast } = useStore();
   const t = calcCart(cart, products, settings, promo);
   const [f, setF] = useState(() => ({ ...emptyForm, ...device.get('checkout', {}), ...(me ? { phone: me } : {}) }));
   const [known, setKnown] = useState(null);
@@ -227,9 +227,15 @@ function CheckoutStep({ step, setStep, onDone }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f.phone, customers]);
 
-  if (!t.lines.length) return <div className="p-6 text-center text-ink-soft">Кошик порожній</div>;
 
-  const payNow = f.payment === 'online' ? t.total : settings.codPrepay > 0 ? Math.min(settings.codPrepay, t.total) : 0;
+  // Наложка недоступна номерам з відмовами / у чорному списку (якщо так налаштовано)
+  const checks = { ...DEFAULT_CHECKS, ...(settings.checks || {}) };
+  const phoneN = normPhone(f.phone);
+  const codBlocked = checks.blockCodForRisky && isPhone(phoneN) && isRiskyClient(clientHistory(phoneN, orders, customers));
+  const codPrepay = codPrepayFor(t.total, settings);
+  useEffect(() => { if (codBlocked && f.payment === 'cod') set('payment', 'online'); }, [codBlocked]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!t.lines.length) return <div className="p-6 text-center text-ink-soft">Кошик порожній</div>;
+  const payNow = f.payment === 'online' ? t.total : codPrepay;
 
   const validate = () => {
     const e = {};
@@ -315,10 +321,13 @@ function CheckoutStep({ step, setStep, onDone }) {
           <h3 className="text-sm font-bold">Оплата</h3>
           <PayOption active={f.payment === 'online'} onClick={() => set('payment', 'online')} icon={CreditCard}
             title="Онлайн-оплата на сайті" sub="Картка, Apple Pay, Google Pay · Monobank / LiqPay" />
-          {settings.codEnabled && (
+          {settings.codEnabled && !codBlocked && (
             <PayOption active={f.payment === 'cod'} onClick={() => set('payment', 'cod')} icon={Wallet}
               title="Накладений платіж"
-              sub={settings.codPrepay > 0 ? `Передоплата ${money(settings.codPrepay)} зараз, решта — на пошті (+ комісія перевізника)` : 'Оплата при отриманні (+ комісія перевізника)'} />
+              sub={codPrepay > 0 ? `Передоплата ${money(codPrepay)} зараз, решта — на пошті (+ комісія перевізника)` : 'Оплата при отриманні (+ комісія перевізника)'} />
+          )}
+          {settings.codEnabled && codBlocked && (
+            <p className="rounded-xl bg-paper p-3 text-xs text-ink-soft">Для цього номера доступна лише онлайн-оплата. Якщо є питання — напишіть нам у Telegram чи Viber.</p>
           )}
         </section>
 
@@ -397,7 +406,7 @@ function DoneStep({ order, go }) {
       <div className="text-center">
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-brand-700 text-white"><Check size={34} /></div>
         <h3 className="mt-3 text-2xl font-extrabold">Дякуємо, {order.customer.firstName}!</h3>
-        <p className="text-sm text-ink-soft">Замовлення №{order.number} прийнято. Ми передамо його на склад і надішлемо ТТН.</p>
+        <p className="text-sm text-ink-soft">Замовлення №{order.number} прийнято. Найближчим часом ми напишемо у Viber/Telegram або зателефонуємо, щоб підтвердити його, — і одразу відправимо. ТТН з'явиться в кабінеті.</p>
       </div>
       {/* Візуальний чек */}
       <div className="relative mx-auto mt-5 max-w-sm rounded-2xl bg-paper p-4 font-mono text-[13px] ring-1 ring-line">

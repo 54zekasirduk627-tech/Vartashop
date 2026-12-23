@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Wallet, TrendingUp, ShoppingCart, Receipt, Repeat, Bell, Download, ClipboardCopy, Check, Trash2, Flame } from 'lucide-react';
+import { Wallet, TrendingUp, ShoppingCart, Receipt, Repeat, Bell, Download, ClipboardCopy, Check, Trash2, Flame, PackageX } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { Btn, ProductImage } from '../components/ui.jsx';
 import { money, catLabel, PRODUCT_CATEGORIES, fmtDate, copyText, prettyPhone } from '../lib/utils.js';
@@ -18,9 +18,13 @@ export function AnalyticsTab() {
 
   const data = useMemo(() => {
     const from = period ? Date.now() - period * 86400000 : 0;
-    const os = orders.filter((o) => o.createdAt >= from);
+    const all = orders.filter((o) => o.createdAt >= from);
+    const os = all.filter((o) => !['cancelled', 'refused'].includes(o.status));
+    const refusedOs = all.filter((o) => o.status === 'refused');
+    const closed = all.filter((o) => ['done', 'refused'].includes(o.status)).length;
+    const losses = refusedOs.reduce((s, o) => s + (o.returnCost || 0), 0);
     const revenue = os.reduce((s, o) => s + o.goodsTotal, 0);
-    const profit = os.reduce((s, o) => s + o.goodsTotal - o.dropCost, 0);
+    const profit = os.reduce((s, o) => s + o.goodsTotal - o.dropCost, 0) - losses;
     const buyers = {};
     orders.forEach((o) => (buyers[o.phone] = (buyers[o.phone] || 0) + 1));
     const phonesInPeriod = [...new Set(os.map((o) => o.phone))];
@@ -59,7 +63,8 @@ export function AnalyticsTab() {
     });
 
     return {
-      os, revenue, profit, count: os.length, avg: os.length ? revenue / os.length : 0,
+      os, revenue, profit, count: os.length, losses, refusedN: refusedOs.length, cancelledN: all.filter((o) => o.status === 'cancelled').length,
+      refusePct: closed ? Math.round((refusedOs.length / closed) * 100) : 0, avg: os.length ? revenue / os.length : 0,
       repeatPct: phonesInPeriod.length ? Math.round((repeat / phonesInPeriod.length) * 100) : 0,
       byCat: PRODUCT_CATEGORIES.map((c) => ({ label: c.label, ...(byCat[c.id] || { rev: 0, profit: 0 }) })).sort((a, b) => b.rev - a.rev),
       bySup: Object.entries(bySup).map(([label, v]) => ({ label, ...v })).sort((a, b) => b.rev - a.rev),
@@ -91,12 +96,13 @@ export function AnalyticsTab() {
         <Btn variant="ghost" className="ml-auto" onClick={() => exportCsv(crm, toast)}><Download size={17} /> Експорт клієнтів CSV</Btn>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <KpiCard icon={Wallet} label="Загальна виручка" value={money(data.revenue)} sub="без вартості доставки" />
-        <KpiCard icon={TrendingUp} label="Чистий прибуток" value={money(data.profit)} sub={`маржа ${data.revenue ? Math.round((data.profit / data.revenue) * 100) : 0}% · виручка − дроп`} accent />
+        <KpiCard icon={TrendingUp} label="Чистий прибуток" value={money(data.profit)} sub={`маржа ${data.revenue ? Math.round((data.profit / data.revenue) * 100) : 0}% · виручка − дроп − повернення`} accent />
         <KpiCard icon={ShoppingCart} label="Замовлень" value={data.count} sub={`${data.os.filter((o) => o.status === 'new').length} нових`} />
         <KpiCard icon={Receipt} label="Середній чек" value={money(data.avg)} sub={`прибуток ${money(data.count ? data.profit / data.count : 0)} з чеку`} />
         <KpiCard icon={Repeat} label="Повторні покупки" value={data.repeatPct + '%'} sub="покупців з 2+ замовленнями" />
+        <KpiCard icon={PackageX} label="Не забрали" value={data.refusePct + '%'} sub={`${data.refusedN} відмов · збитки ${money(data.losses)} · скасовано ${data.cancelledN}`} />
       </div>
 
       <Card title="Виручка за 14 днів">

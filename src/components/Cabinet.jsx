@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Phone, LogOut, Copy, RotateCcw, Package, Truck, Check, MapPin, Pencil, Heart, Lock } from 'lucide-react';
 import { useStore } from '../lib/store.jsx';
 import { Btn, Field, inputCls, ProductImage } from './ui.jsx';
-import { normPhone, isPhone, prettyPhone, money, fmtDate, ORDER_STATUSES, statusOf, copyText, DELIVERY, TAG_CLS } from '../lib/utils.js';
+import { normPhone, isPhone, prettyPhone, money, fmtDate, CUSTOMER_FLOW, flowIndex, statusOf, copyText, DELIVERY, TAG_CLS } from '../lib/utils.js';
 
 
 export function Cabinet() {
@@ -77,7 +77,7 @@ export function Cabinet() {
 function OrderCard({ o }) {
   const { products, addToCart, setCartOpen, toast } = useStore();
   const st = statusOf(o.status);
-  const idx = ORDER_STATUSES.findIndex((s) => s.id === o.status);
+  const idx = flowIndex(o.status);
   const repeat = () => {
     let added = 0, missing = 0;
     o.items.forEach((i) => {
@@ -99,14 +99,18 @@ function OrderCard({ o }) {
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${st.cls}`}>{st.label}</span>
       </div>
       {/* Таймлайн статусу */}
-      <ol className="mt-4 grid grid-cols-5 gap-1">
-        {ORDER_STATUSES.map((s, i) => (
-          <li key={s.id} className="flex flex-col items-center gap-1 text-center">
-            <span className={`h-1.5 w-full rounded-full ${i <= idx ? 'bg-brand-600' : 'bg-zinc-200'}`} />
-            <span className={`text-[10px] leading-tight sm:text-[11px] ${i <= idx ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{s.label}</span>
-          </li>
-        ))}
-      </ol>
+      {idx >= 0 ? (
+        <ol className="mt-4 grid grid-cols-5 gap-1">
+          {CUSTOMER_FLOW.map((s, i) => (
+            <li key={s.id} className="flex flex-col items-center gap-1 text-center">
+              <span className={`h-1.5 w-full rounded-full ${i <= idx ? 'bg-brand-600' : 'bg-zinc-200'}`} />
+              <span className={`text-[10px] leading-tight sm:text-[11px] ${i <= idx ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{s.label}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-3 rounded-xl bg-paper p-2.5 text-xs text-ink-soft">{o.status === 'cancelled' ? 'Замовлення скасовано.' : 'Посилку не було отримано, її повернуто відправнику.'}</p>
+      )}
       <ul className="mt-4 space-y-2">
         {o.items.map((i, k) => {
           const p = products.find((x) => x.id === i.productId);

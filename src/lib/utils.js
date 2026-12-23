@@ -13,13 +13,103 @@ export const PRODUCT_CATEGORIES = CATEGORIES.filter((c) => !['all', 'sale'].incl
 export const catLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || id;
 
 export const ORDER_STATUSES = [
-  { id: 'new', label: 'Нове', cls: 'bg-sky-100 text-sky-800' },
-  { id: 'supplier', label: 'Передано постачальнику', cls: 'bg-violet-100 text-violet-800' },
+  { id: 'new', label: 'Нове — перевірити', cls: 'bg-sky-100 text-sky-800' },
+  { id: 'confirmed', label: 'Підтверджено', cls: 'bg-teal-100 text-teal-800' },
   { id: 'paid', label: 'Оплачено', cls: 'bg-amber-100 text-amber-800' },
+  { id: 'supplier', label: 'Передано постачальнику', cls: 'bg-violet-100 text-violet-800' },
   { id: 'shipped', label: 'Відправлено', cls: 'bg-brand-100 text-brand-800' },
-  { id: 'done', label: 'Виконано', cls: 'bg-emerald-100 text-emerald-800' },
+  { id: 'done', label: 'Отримано', cls: 'bg-emerald-100 text-emerald-800' },
+  { id: 'refused', label: 'Відмова / не забрав', cls: 'bg-red-100 text-red-800' },
+  { id: 'cancelled', label: 'Скасовано', cls: 'bg-zinc-200 text-zinc-700' },
 ];
+// Шлях замовлення для покупця (таймлайн у кабінеті)
+export const CUSTOMER_FLOW = [
+  { id: 'new', label: 'Прийнято' },
+  { id: 'confirmed', label: 'Підтверджено' },
+  { id: 'supplier', label: 'Комплектується' },
+  { id: 'shipped', label: 'Відправлено' },
+  { id: 'done', label: 'Отримано' },
+];
+export const flowIndex = (status) =>
+  ({ new: 0, confirmed: 1, paid: 1, supplier: 2, shipped: 3, done: 4 })[status] ?? -1;
 export const statusOf = (id) => ORDER_STATUSES.find((s) => s.id === id) || ORDER_STATUSES[0];
+export const ACTIVE_STATUSES = ['new', 'confirmed', 'paid', 'supplier', 'shipped'];
+
+// ───────── Перевірка замовлень (антифрод для дропшипінгу) ─────────
+export const DEFAULT_CHECKS = {
+  blockCodForRisky: true, // клієнтам з відмовами / у чорному списку — тільки онлайн-оплата
+  bigOrderFrom: 3000, // від цієї суми наложкою — збільшена передоплата
+  bigOrderPrepayPct: 20, // % передоплати для великих замовлень наложкою
+  maxCallAttempts: 3, // після стількох «не додзвонився» — пропонуємо скасувати
+  confirmTemplate:
+    'Вітаю, {name}! Це {shop}. Ви оформили замовлення №{number} на {total}: {items}. Доставка: {delivery}. Підтвердьте, будь ласка, відповіддю «Так» — і ми одразу відправимо 🙌',
+  pickupTemplate:
+    'Вітаю, {name}! Ваше замовлення №{number} вже чекає у відділенні: {delivery}. ТТН {ttn}. Заберіть, будь ласка, протягом 5 днів — після цього посилку повернуть відправнику. Дякуємо! {shop}',
+};
+
+// Історія клієнта за номером телефону
+export function clientHistory(phone, orders, customers = []) {
+  const mine = orders.filter((o) => o.phone === phone);
+  const c = customers.find((x) => x.phone === phone) || {};
+  return {
+    total: mine.length,
+    done: mine.filter((o) => o.status === 'done').length,
+    refused: mine.filter((o) => o.status === 'refused').length,
+    cancelled: mine.filter((o) => o.status === 'cancelled').length,
+    open: mine.filter((o) => ['new', 'confirmed'].includes(o.status)),
+    blacklisted: !!c.blacklisted,
+  };
+}
+export const isRiskyClient = (h) => h.blacklisted || h.refused > 0;
+
+// Оцінка ризику «не забере / фейкове замовлення»
+export function orderRisk(o, orders, customers = []) {
+  const h = clientHistory(o.phone, orders.filter((x) => x.id !== o.id), customers);
+  const reasons = [];
+  let score = 0;
+  const add = (n, text) => { score += n; reasons.push({ n, text }); };
+  if (h.blacklisted) add(5, 'Номер у чорному списку');
+  if (h.refused) add(3 * h.refused, `Уже не забирав посилку: ${h.refused} раз(и)`);
+  if (h.cancelled >= 2) add(1, `Часто скасовує: ${h.cancelled}`);
+  if (h.done) add(-2 * Math.min(h.done, 2), `Вже отримав ${h.done} замовлень`);
+  else add(1, h.total ? 'Ще не отримав жодної посилки' : 'Новий клієнт');
+  if (o.payment === 'online') add(-3, 'Оплачено онлайн');
+  else if (!o.prepay) add(2, 'Наложка без передоплати');
+  if (o.payment === 'cod' && o.total >= 3000) add(1, 'Велика сума наложкою');
+  const sameProduct = {};
+  o.items.forEach((i) => (sameProduct[i.productId] = (sameProduct[i.productId] || 0) + 1));
+  if (Object.values(sameProduct).some((n) => n > 1)) add(1, 'Кілька розмірів одного товару (схоже на «примірку»)');
+  const name = `${o.customer.firstName} ${o.customer.lastName}`.toLowerCase();
+  if (/(тест|test|asd|qwe|йцу|ффф|\d)/.test(name) || o.customer.firstName.trim().length < 2 || o.customer.lastName.trim().length < 2)
+    add(2, 'Підозріле ім\'я');
+  const recent = h.open.filter((x) => Math.abs(x.createdAt - o.createdAt) < 86400000).length;
+  if (recent) add(2, `Ще ${recent} відкрит. замовлень за добу`);
+  const level = score >= 4 ? 'high' : score >= 2 ? 'mid' : 'low';
+  return { score, level, reasons: reasons.filter((r) => r.n > 0), good: reasons.filter((r) => r.n < 0), history: h };
+}
+export const RISK = {
+  low: { label: 'Низький ризик', cls: 'bg-emerald-50 text-emerald-800 ring-emerald-200' },
+  mid: { label: 'Середній ризик', cls: 'bg-amber-50 text-amber-900 ring-amber-200' },
+  high: { label: 'Високий ризик', cls: 'bg-red-50 text-red-800 ring-red-200' },
+};
+
+// Підстановка шаблонів повідомлень
+export function fillTemplate(tpl, o, shop) {
+  const items = o.items.map((i) => `${i.title}${i.size ? ` (${i.size})` : ''} ×${i.qty}`).join(', ');
+  const map = {
+    name: o.customer.firstName, number: o.number, total: money(o.total), items, shop,
+    delivery: `${DELIVERY[o.customer.delivery]}, ${o.customer.city}, ${o.customer.branch}`, ttn: o.ttn || '—',
+  };
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in map ? String(map[k]) : m));
+}
+
+// Передоплата для наложки за правилами магазину
+export function codPrepayFor(total, settings) {
+  const c = { ...DEFAULT_CHECKS, ...(settings.checks || {}) };
+  const base = settings.codPrepay || 0;
+  const big = total >= c.bigOrderFrom ? Math.round((total * c.bigOrderPrepayPct) / 100 / 10) * 10 : 0;
+  return Math.min(total, Math.max(base, big));
+}
 
 export const STOCK = {
   in: { label: 'В наявності', cls: 'text-emerald-700' },
@@ -76,6 +166,7 @@ export function customerTag(ordersCount, ltv) {
   return 'Новий';
 }
 export const TAG_CLS = {
+  'Ризик': 'bg-red-100 text-red-800 ring-1 ring-red-300',
   VIP: 'bg-amber-100 text-amber-900 ring-1 ring-amber-300',
   'Постійний': 'bg-brand-100 text-brand-800',
   'Новий': 'bg-sky-100 text-sky-800',

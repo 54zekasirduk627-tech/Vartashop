@@ -25,6 +25,7 @@ export const seedCustomers = () => [
   { phone: '+380672223344', firstName: 'Ірина', lastName: 'Шевчук', city: 'Львів', delivery: 'np', branch: 'Відділення №12, вул. Городоцька, 87', createdAt: ago(44) },
   { phone: '+380503334455', firstName: 'Дмитро', lastName: 'Мельник', city: 'Дніпро', delivery: 'ukr', branch: 'Укрпошта 49000', createdAt: ago(33) },
   { phone: '+380934445566', firstName: 'Марія', lastName: 'Бондар', city: 'Одеса', delivery: 'np', branch: 'Поштомат №5521, вул. Дерибасівська, 10', createdAt: ago(4) },
+  { phone: '+380631234567', firstName: 'Віктор', lastName: 'Сидоренко', city: 'Харків', delivery: 'np', branch: 'Відділення №41', createdAt: ago(26) },
 ];
 
 const item = (p, size, color, qty, extra = {}) => ({
@@ -55,7 +56,8 @@ export function seedOrders(products, customers) {
       items, saleSaving: goodsFull - goods, bundleSaving, promoCode: extra.promoCode || '', promoSaving,
       goodsTotal: after, delivery, total: after + delivery,
       dropCost: items.reduce((s, i) => s + i.dropPrice * i.qty, 0),
-      payment, prepay: payment === 'cod' ? 200 : 0, status, ttn, comment: extra.comment || '',
+      payment, prepay: payment === 'cod' ? extra.prepay ?? 200 : 0, status, ttn, comment: extra.comment || '',
+      ...(extra.returnCost ? { returnCost: extra.returnCost } : {}),
     };
   };
   return [
@@ -69,6 +71,9 @@ export function seedOrders(products, customers) {
     mk(1008, 5, '+380503334455', [it(P.b, 'XL', 1), it(P.i, 'L', 1)], 'shipped', 'cod', '20450898901234'),
     mk(1009, 2, '+380672223344', [it(P.l, 'M', 1)], 'paid', 'online'),
     mk(1010, 0.2, '+380934445566', [it(P.d, '37', 1)], 'new', 'cod', '', { comment: 'Подзвоніть перед відправкою, будь ласка' }),
+    // Клієнт, який не забрав посилку, — і його нове замовлення (покаже високий ризик)
+    mk(1011, 24, '+380631234567', [it(P.f, 'L', 1)], 'refused', 'cod', '20450899012345', { prepay: 0, returnCost: 180 }),
+    mk(1012, 0.1, '+380631234567', [it(P.a, 'M', 1), it(P.a, 'L', 1)], 'new', 'cod', '', { prepay: 0 }),
   ];
 }
 
@@ -116,7 +121,7 @@ export const defaultSettings = () => ({
   viber: '+380991234567',
   ownerTelegramChat: '@vartashop_owner',
   adminPin: '1234',
-  nextOrderNo: 1011,
+  nextOrderNo: 1013,
   markup: { ...DEFAULT_MARKUP },
   hideBrands: true, // не показувати товари з назвами відомих брендів (ризик підробок)
 });

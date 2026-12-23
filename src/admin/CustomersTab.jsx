@@ -10,7 +10,7 @@ export function useCrmRows() {
     () =>
       customers
         .map((c) => {
-          const s = customerStats[c.phone] || { count: 0, ltv: 0, last: 0, tag: 'Новий' };
+          const s = customerStats[c.phone] || { count: 0, ltv: 0, last: 0, refused: 0, cancelled: 0, tag: 'Новий' };
           return { ...c, ...s };
         })
         .sort((a, b) => b.ltv - a.ltv),
@@ -56,7 +56,7 @@ export async function exportCsv(rows, toast) {
 }
 
 export function CustomersTab() {
-  const { orders, toast } = useStore();
+  const { orders, toast, upsertCustomer } = useStore();
   const rows = useCrmRows();
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('all');
@@ -70,7 +70,7 @@ export function CustomersTab() {
     return (d && r.phone.includes(d)) || (r.firstName + ' ' + r.lastName + ' ' + r.city).toLowerCase().includes(t);
   });
 
-  const tags = ['all', 'VIP', 'Постійний', 'Новий'];
+  const tags = ['all', 'VIP', 'Постійний', 'Новий', 'Ризик'];
   return (
     <div>
       <div className="mb-3 flex flex-wrap gap-2">
@@ -125,7 +125,14 @@ export function CustomersTab() {
                         ))}
                       </ul>
                     ) : <p className="text-sm text-ink-soft">Замовлень ще немає</p>}
-                    <p className="mt-2 text-xs text-ink-soft">Клієнт з {fmtDate(r.createdAt, false)}</p>
+                    <p className="mt-2 text-xs text-ink-soft">
+                      Клієнт з {fmtDate(r.createdAt, false)} · не забрав: <b className={r.refused ? 'text-red-700' : ''}>{r.refused || 0}</b> · скасував: {r.cancelled || 0}
+                      {r.blacklisted && <b className="ml-2 text-red-700">У чорному списку</b>}
+                    </p>
+                    <button type="button" onClick={() => { upsertCustomer({ phone: r.phone, blacklisted: !r.blacklisted }); toast(r.blacklisted ? 'Прибрано з чорного списку' : 'Додано в чорний список — наложка недоступна', 'info'); }}
+                      className={`mt-2 inline-flex min-h-9 items-center rounded-xl px-3 text-xs font-semibold ${r.blacklisted ? 'bg-red-600 text-white' : 'bg-white ring-1 ring-line'}`}>
+                      {r.blacklisted ? 'Прибрати з чорного списку' : 'Додати в чорний список'}
+                    </button>
                   </div>
                 )}
               </li>
