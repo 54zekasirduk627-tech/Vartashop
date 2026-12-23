@@ -18,7 +18,8 @@ import argparse, html, json, os, re, sys, time, urllib.request, urllib.parse
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
-FEED_URL = os.environ.get('BUYME_FEED_URL', 'https://export.buymeua.shop/export-config?config_id=2664')
+# Секрет BUYME_FEED_URL необов'язковий: якщо його немає (або він порожній) — беремо ваш експорт за замовчуванням
+FEED_URL = os.environ.get('BUYME_FEED_URL') or 'https://export.buymeua.shop/export-config?config_id=2664'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def fetch(url, dest):

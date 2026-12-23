@@ -1,8 +1,8 @@
 # VartaShop: автосинхронізація каталогу з BuyMe + публікація сайту на GitHub Pages.
 # • кожні 3 години: завантажує експорт BuyMe, оновлює public/data, комітить зміни і перевикладає сайт;
 # • при кожному push у main: перевикладає сайт.
-# Потрібно один раз: Settings → Secrets and variables → Actions → секрет BUYME_FEED_URL,
-# і Settings → Pages → Source: GitHub Actions.
+# Потрібно один раз: Settings → Pages → Source: GitHub Actions.
+# (Необов'язково) Settings → Secrets and variables → Actions → секрет BUYME_FEED_URL, якщо зміните експорт.
 name: Sync catalog & deploy
 
 on:
