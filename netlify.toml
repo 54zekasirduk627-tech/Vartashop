@@ -1,0 +1,9 @@
+# Альтернатива GitHub Pages: Netlify / Cloudflare Pages підхоплюють кожен коміт (у т.ч. оновлення каталогу)
+[build]
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300"

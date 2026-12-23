@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-single
+preview-public/img
+preview-public/data
+public/data/.feed.xml
+.DS_Store

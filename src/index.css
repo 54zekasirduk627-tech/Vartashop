@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #14171c;
+  --color-ink-soft: #5f6672;
+  --color-paper: #f6f6f1;
+  --color-line: #e5e7e3;
+  --color-brand-50: #eef6ef;
+  --color-brand-100: #d6ead9;
+  --color-brand-200: #a9d2b0;
+  --color-brand-400: #4f9a5c;
+  --color-brand-600: #17663a;
+  --color-brand-700: #0e4b22;
+  --color-brand-800: #0a3818;
+  --color-sun: #ffca0a;
+  --color-sun-soft: #fff5cc;
+  --color-sand: #efe7da;
+  --color-sale: #f2513b;
+  --color-sale-soft: #fdece8;
+  --color-warn: #e88a00;
+}
+
+:root { color-scheme: light; }
+html, body { background: var(--color-paper); color: var(--color-ink); }
+body { -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+* { min-width: 0; }
+input, select, textarea { font-size: 16px; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.snap-x-mand { scroll-snap-type: x mandatory; }
+.hero-grad {
+  background-color: var(--color-brand-700);
+  background-image:
+    radial-gradient(circle at 88% 12%, rgb(255 202 10 / .38), transparent 42%),
+    radial-gradient(circle at 5% 115%, rgb(79 154 92 / .55), transparent 45%),
+    linear-gradient(135deg, #0a3818, #0e4b22 55%, #17663a);
+}
+.sun-bar { background: var(--color-sun); color: var(--color-brand-800); }
+@keyframes slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.anim-drawer { animation: slide-in .25s ease-out; }
+.anim-sheet { animation: sheet-in .22s ease-out; }
+.anim-fade { animation: fade-in .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .anim-drawer, .anim-sheet, .anim-fade { animation: none; } }
+:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
